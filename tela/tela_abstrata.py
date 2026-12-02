@@ -1,7 +1,6 @@
 from datetime import datetime, time, date
 
 class TelaAbstrata:
-    #leituras simples sem regras de negocio
     def le_inteiro(self, mensagem: str, opcoes: list = None) -> int:
         while True:
             try:

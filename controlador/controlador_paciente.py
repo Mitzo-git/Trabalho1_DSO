@@ -5,19 +5,18 @@ from exceptions.paciente_ja_cadastrado_exception import PacienteJaCadastradoExce
 from exceptions.paciente_nao_encontrado_exception import PacienteNaoEncontradoException
 from exceptions.dado_invalido_exception import DadoInvalidoException
 from exceptions.paciente_com_atendimento_exception import PacienteComAtendimentoException
-
+from persistencia.paciente_dao import PacienteDAO
 
 class ControladorPaciente:
     def __init__(self, controlador_sistema):
-        self.__pacientes = []
+        #self.__pacientes = [] O DAO SUBSTITUI A LISTA
+        self.__paciente_dao = PacienteDAO()  # cria o PacienteDAO
         self.__tela = TelaPaciente()
         self.__controlador_sistema = controlador_sistema
 
+
     def pega_paciente_por_cpf(self, cpf: str):
-        for paciente in self.__pacientes:
-            if paciente.cpf == cpf:
-                return paciente
-        return None
+        return self.__paciente_dao.get(cpf) #não precisa mais percorrer a lista com for, já que o dao guarda os pacientes em um dicionário com o cpf como chave
 
     def __valida_dados(self, dados: dict):
         if not dados["nome"].strip():
@@ -40,7 +39,7 @@ class ControladorPaciente:
 
             paciente = Paciente(dados["nome"], dados["celular"],
                                 dados["cpf"], dados["data_de_nascimento"])
-            self.__pacientes.append(paciente)
+            self.__paciente_dao.add(paciente) #o add do DAO coloca o paciente no dicionario e já grava
             self.__tela.mostra_mensagem("Paciente cadastrado com sucesso")
         except (DadoInvalidoException, PacienteJaCadastradoException) as e:
             self.__tela.mostra_mensagem(str(e))
@@ -59,13 +58,19 @@ class ControladorPaciente:
             self.__valida_dados(novos_dados)
 
             outro = self.pega_paciente_por_cpf(novos_dados["cpf"])
-            if outro is not None and outro is not paciente:
+            if outro is not None and outro.cpf != paciente.cpf:
                 raise PacienteJaCadastradoException()
+
+            cpf_antigo = paciente.cpf
 
             paciente.nome = novos_dados["nome"]
             paciente.celular = novos_dados["celular"]
             paciente.cpf = novos_dados["cpf"]
             paciente.data_de_nascimento = novos_dados["data_de_nascimento"]
+
+            self.__paciente_dao.remove(cpf_antigo) #1) remove a chave antiga (e regrava o arquivo)
+            self.__paciente_dao.add(paciente) #2) adiciona com a chave nova (e regrava o arquivo)
+
             self.__tela.mostra_mensagem("Paciente alterado com sucesso")
         except (PacienteNaoEncontradoException, DadoInvalidoException,
                 PacienteJaCadastradoException) as e:
@@ -73,7 +78,7 @@ class ControladorPaciente:
 
     def __tem_atendimentos(self, paciente):
         atendimentos = self.__controlador_sistema.controlador_atendimento.atendimentos
-        return any(a.paciente is paciente for a in atendimentos)
+        return any(a.paciente.cpf == paciente.cpf for a in atendimentos)
 
     def excluir(self):
         self.listar()
@@ -84,16 +89,18 @@ class ControladorPaciente:
                 raise PacienteNaoEncontradoException()
             if self.__tem_atendimentos(paciente):
                 raise PacienteComAtendimentoException()
-            self.__pacientes.remove(paciente)
+            self.__paciente_dao.remove(paciente.cpf) #troca o remove da lista pro remove dao
             self.__tela.mostra_mensagem("Paciente excluído com sucesso")
+
         except (PacienteNaoEncontradoException, PacienteComAtendimentoException) as e:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        if not self.__pacientes:
+        pacientes = list(self.__paciente_dao.get_all()) # devolve os valores do dicionário (os objetos Paciente)
+        if not pacientes:
             self.__tela.mostra_mensagem("Nenhum paciente cadastrado")
             return
-        for paciente in self.__pacientes:
+        for paciente in pacientes:
             self.__tela.mostra_dados({
                 "nome": paciente.nome,
                 "celular": paciente.celular,

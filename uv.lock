@@ -1,0 +1,8 @@
+version = 1
+revision = 5
+requires-python = ">=3.10"
+
+[[package]]
+name = "trabalho1-dso"
+version = "0.1.0"
+source = { virtual = "." }
