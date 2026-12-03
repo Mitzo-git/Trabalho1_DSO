@@ -8,8 +8,8 @@ from exceptions.dado_invalido_exception import DadoInvalidoException
 
 
 class Atendimento:
-    def __init__(self, horario_inicio: datetime, horario_fim: datetime, valor: float,tipo_de_atendimento: TipoAtendimento, paciente: Paciente,profissional: ProfissionalDaSaude, clinica: Clinica):
-
+    def __init__(self, codigo,  horario_inicio: datetime, horario_fim: datetime, valor: float,tipo_de_atendimento: TipoAtendimento, paciente: Paciente,profissional: ProfissionalDaSaude, clinica: Clinica):
+        self.__codigo = codigo
         self.__horario_inicio = horario_inicio
         self.__horario_fim = horario_fim
         self.__valor = valor

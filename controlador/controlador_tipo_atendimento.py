@@ -4,6 +4,7 @@ from exceptions.dado_invalido_exception import DadoInvalidoException
 from exceptions.tipo_atendimento_ja_cadastrado_exception import TipoAtendimentoJaCadastradoException
 from exceptions.tipo_atendimento_nao_encontrado_exception import TipoAtendimentoNaoEncontradoException
 from exceptions.tipo_atendimento_em_uso_exception import TipoAtendimentoEmUsoException
+from persistencia.tipo_atendimento_dao import TipoAtendimentoDAO
 
 excecoes_tipo = (
     DadoInvalidoException,
@@ -12,29 +13,27 @@ excecoes_tipo = (
     TipoAtendimentoEmUsoException,
 )
 
+
 class ControladorTipoAtendimento:
     def __init__(self, controlador_sistema):
-        self.__tipos = []
+        self.__tipo_dao = TipoAtendimentoDAO()  # ALTERAÇÃO: o DAO substitui a lista; criado UMA vez aqui
         self.__tela = TelaTipoAtendimento()
         self.__controlador_sistema = controlador_sistema
 
     @property
     def tipos(self):
-        return list(self.__tipos)
+        return list(self.__tipo_dao.get_all())  # ALTERAÇÃO: vem do DAO
 
     def pega_tipo_por_nome(self, nome: str):
-        nome = nome.strip().lower()
-        for tipo in self.__tipos:
-            if tipo.nome.strip().lower() == nome:
-                return tipo
-        return None
+        return self.__tipo_dao.get(nome)  # ALTERAÇÃO: busca direta pela chave; o DAO já normaliza (strip + lower)
 
     def __valida_dados(self, dados: dict):
+        # sem alterações
         if not dados["nome"].strip():
             raise DadoInvalidoException("O nome do tipo não pode ser vazio")
 
     def __seleciona_tipo(self):
-        if not self.__tipos:
+        if not self.tipos:  # ALTERAÇÃO: antes self.__tipos; usa a property
             raise TipoAtendimentoNaoEncontradoException()
         self.listar()
         tipo = self.pega_tipo_por_nome(self.__tela.seleciona())
@@ -44,16 +43,17 @@ class ControladorTipoAtendimento:
 
     def __esta_em_uso(self, tipo) -> bool:
         atendimentos = self.__controlador_sistema.controlador_atendimento.atendimentos
-        return any(a.tipo_de_atendimento is tipo for a in atendimentos)
+        chave = tipo.nome.strip().lower()
+        return any(a.tipo_de_atendimento.nome.strip().lower() == chave for a in atendimentos)  # ALTERAÇÃO: antes "is tipo"; compara pelo nome, pois após o pickle são cópias diferentes
 
     def incluir(self):
         dados = self.__tela.pega_dados()
         try:
             self.__valida_dados(dados)
-            if self.pega_tipo_por_nome(dados["nome"]) is not None:
+            if self.pega_tipo_por_nome(dados["nome"]) is not None:  # evita duplicado: o add sobrescreveria em silêncio
                 raise TipoAtendimentoJaCadastradoException()
 
-            self.__tipos.append(TipoAtendimento(dados["nome"].strip()))
+            self.__tipo_dao.add(TipoAtendimento(dados["nome"].strip()))  # ALTERAÇÃO: antes append(); o add insere e grava no arquivo
             self.__tela.mostra_mensagem("Tipo de atendimento cadastrado com sucesso")
         except excecoes_tipo as e:
             self.__tela.mostra_mensagem(str(e))
@@ -65,10 +65,16 @@ class ControladorTipoAtendimento:
             self.__valida_dados(dados)
 
             outro = self.pega_tipo_por_nome(dados["nome"])
-            if outro is not None and outro is not tipo:
+            if outro is not None and outro.nome.strip().lower() != tipo.nome.strip().lower():  # ALTERAÇÃO: antes "outro is not tipo"; compara pela chave
                 raise TipoAtendimentoJaCadastradoException()
 
+            if self.__esta_em_uso(tipo):  # ALTERAÇÃO: NOVO. Cada atendimento guarda uma CÓPIA do tipo; renomear deixaria os atendimentos com o nome antigo (e o __esta_em_uso quebraria). Bloqueia a alteração enquanto estiver em uso
+                raise TipoAtendimentoEmUsoException()
+
+            nome_antigo = tipo.nome  # ALTERAÇÃO: guarda a chave antiga ANTES de mudar
             tipo.nome = dados["nome"].strip()
+            self.__tipo_dao.remove(nome_antigo)  # ALTERAÇÃO: alterar atributos NÃO grava; remove a chave antiga
+            self.__tipo_dao.add(tipo)  # ALTERAÇÃO: adiciona com a chave nova e persiste
             self.__tela.mostra_mensagem("Tipo de atendimento alterado com sucesso")
         except excecoes_tipo as e:
             self.__tela.mostra_mensagem(str(e))
@@ -78,19 +84,21 @@ class ControladorTipoAtendimento:
             tipo = self.__seleciona_tipo()
             if self.__esta_em_uso(tipo):
                 raise TipoAtendimentoEmUsoException()
-            self.__tipos.remove(tipo)
+            self.__tipo_dao.remove(tipo.nome)  # ALTERAÇÃO: antes remove(tipo); o DAO recebe a CHAVE (nome)
             self.__tela.mostra_mensagem("Tipo de atendimento excluído com sucesso")
         except excecoes_tipo as e:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        if not self.__tipos:
+        tipos = self.tipos  # ALTERAÇÃO: lista vinda do DAO
+        if not tipos:
             self.__tela.mostra_mensagem("Nenhum tipo de atendimento cadastrado")
             return
-        for tipo in self.__tipos:
+        for tipo in tipos:
             self.__tela.mostra_dados({"nome": tipo.nome})
 
     def abre_tela(self):
+        # sem alterações
         opcoes = {1: self.incluir, 2: self.alterar,
                   3: self.excluir, 4: self.listar}
         while True:
