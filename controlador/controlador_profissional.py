@@ -68,7 +68,7 @@ class ControladorProfissional:
             profissional = ProfissionalDaSaude(dados["nome"].strip(), dados["celular"],
                                                dados["cpf"], dados["especialidade"].strip(),
                                                dados["registro"].strip())
-            self.__profissionais.append(profissional)
+            self.__profissional_dao.add(profissional)
             self.__tela.mostra_mensagem("Profissional cadastrado com sucesso")
         except excecoes_profissional as e:
             self.__tela.mostra_mensagem(str(e))
@@ -110,10 +110,10 @@ class ControladorProfissional:
 
     def listar(self):
         profissionais = self.profissionais
-        if not self.__profissionais:
+        if not profissionais:
             self.__tela.mostra_mensagem("Nenhum profissional cadastrado")
             return
-        for profissional in self.__profissionais:
+        for profissional in profissionais:
             self.__tela.mostra_dados({
                 "nome": profissional.nome,
                 "celular": profissional.celular,

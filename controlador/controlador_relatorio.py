@@ -72,7 +72,7 @@ class ControladorRelatorio:
 
             totais = []
             for clinica in clinicas:
-                totais.append(len(clinica.atendimentos))
+                totais.append(len(self.__controlador_sistema.controlador_clinica.pega_atendimentos_da_clinica(clinica.nome)))
 
             ordem = self.__ordem(totais, True)
             itens = []

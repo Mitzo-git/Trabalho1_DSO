@@ -1,20 +1,20 @@
-from entidade.paciente import Paciente
+from entidade.profissional_da_saude import ProfissionalDaSaude
 from persistencia.dao import DAO
 
 class ProfissionalDAO(DAO):
     def __init__(self):
         super().__init__('profissional.pkl') #define na classe pai (de acesso de data) o o nome do arquivo
 
-    #inclusão
-    def add(self, profissional: Profissional):
-        if isinstance(prof, Paciente) and isinstance(paciente.cpf, str):
-            super().add(paciente.cpf, paciente)
+    # inclusão
+    def add(self, profissional: ProfissionalDaSaude):
+        if isinstance(profissional, ProfissionalDaSaude) and isinstance(profissional.cpf, str):
+            super().add(profissional.cpf, profissional)
 
-    #alteração (a alteração já utiliza o metodo do add para facilitar)
-    def update(self, paciente: Paciente):
-        if isinstance(paciente, Paciente) and isinstance(paciente.cpf, str):
-            if super().get(paciente.cpf) is not None:
-                super().add(paciente.cpf, paciente)
+    # alteração (reutiliza o add do pai, que substitui quando a chave já existe)
+    def update(self, profissional: ProfissionalDaSaude):
+        if isinstance(profissional, ProfissionalDaSaude) and isinstance(profissional.cpf, str):
+            if super().get(profissional.cpf) is not None:  # só altera se já existir
+                super().add(profissional.cpf, profissional)
 
     #busca
     def get (self, cpf: str):
@@ -24,7 +24,7 @@ class ProfissionalDAO(DAO):
     #exclusao
     def remove (self, cpf:str):
         if isinstance (cpf, str):
-            return super().remove(cpf)
+            super().remove(cpf)
 
     #listagem
     def get_all(self):

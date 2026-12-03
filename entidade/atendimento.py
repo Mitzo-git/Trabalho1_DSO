@@ -19,6 +19,11 @@ class Atendimento:
         self.__clinica = clinica
         self.__procedimentos = []  #composição: o atendimento cria seus procedimentos
 
+    # ---------- código (chave do DAO) ----------
+    @property
+    def codigo(self):
+        return self.__codigo
+
     # ---------- horários ----------
     @property
     def horario_inicio(self):

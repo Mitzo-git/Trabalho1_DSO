@@ -6,11 +6,11 @@ class DAO(ABC):
         self.__datasource = datasource
         self.__cache= {}
         try:
-            self._load()
+            self.__load()
         except FileNotFoundError:
             self.__dump()
     def __dump(self):
-        pickle.dump(self.__cache, open(self.__datasource,'wb')
+        pickle.dump(self.__cache, open(self.__datasource,'wb'))
 
     def __load(self):
        self.__cache= pickle.load(open(self.__datasource,'rb'))
