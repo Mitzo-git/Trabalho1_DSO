@@ -1,29 +1,34 @@
-from entidade.pessoa import Pessoa
-from exceptions.dado_invalido_exception import DadoInvalidoException
+from entidade.profissional_da_saude import ProfissionalDaSaude   # ALTERAÇÃO: nome real da classe
+from persistencia.dao import D
+from entidade.profissional_da_saude import ProfissionalDaSaude
+from persistencia.dao import DAO
 
+class ProfissionalDAO(DAO):
+    def __init__(self):
+        # define na classe pai (DAO) o nome do arquivo
+        super().__init__('profissional.pkl')
 
-class ProfissionalDaSaude(Pessoa):
-    def __init__(self, nome: str, celular: str, cpf: str, especialidade: str, registro: str):
-        super().__init__(nome, celular, cpf)
-        self.especialidade = especialidade
-        self.registro = registro
+    #inclusão
+    def add(self, profissional: ProfissionalDaSaude):
+        if isinstance(profissional, ProfissionalDaSaude) and isinstance(profissional.cpf, str):
+            super().add(profissional.cpf, profissional)
 
-    @property
-    def especialidade(self):
-        return self.__especialidade
+    #alteração (reutiliza o add do pai, que substitui quando a chave já existe)
+    def update(self, profissional: ProfissionalDaSaude):
+        if isinstance(profissional, ProfissionalDaSaude) and isinstance(profissional.cpf, str):
+            if super().get(profissional.cpf) is not None:   #só altera se já existir
+                super().add(profissional.cpf, profissional)
 
-    @especialidade.setter
-    def especialidade(self, especialidade: str):
-        if not isinstance(especialidade, str) or not especialidade.strip():
-            raise DadoInvalidoException('A especialidade não pode ser vazia')
-        self.__especialidade = especialidade.strip()
+    #busca
+    def get(self, cpf: str):
+        if isinstance(cpf, str):
+            return super().get(cpf)
 
-    @property
-    def registro(self):
-        return self.__registro
+    #exclusão
+    def remove(self, cpf: str):
+        if isinstance(cpf, str):
+            super().remove(cpf)
 
-    @registro.setter
-    def registro(self, registro: str):
-        if not isinstance(registro, str) or not registro.strip():
-            raise DadoInvalidoException('O registro profissional não pode ser vazio')
-        self.__registro = registro.strip()
+    # listagem
+    def get_all(self):
+        return super().get_all()

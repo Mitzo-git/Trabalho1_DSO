@@ -4,6 +4,7 @@ from exceptions.dado_invalido_exception import DadoInvalidoException
 from exceptions.profissional_ja_cadastrado_exception import ProfissionalJaCadastradoException
 from exceptions.profissional_nao_encontrado_exception import ProfissionalNaoEncontradoException
 from exceptions.profissional_com_atendimento_exception import ProfissionalComAtendimentoException
+from persistencia.profissional_dao import ProfissionalDAO
 
 excecoes_profissional = (
     DadoInvalidoException,
@@ -15,19 +16,16 @@ excecoes_profissional = (
 
 class ControladorProfissional:
     def __init__(self, controlador_sistema):
-        self.__profissionais = []
+        self.__profissional_dao = ProfissionalDAO()
         self.__tela = TelaProfissional()
         self.__controlador_sistema = controlador_sistema
 
     @property
     def profissionais(self):
-        return list(self.__profissionais)
+        return list(self.__profissional_dao.get_all())
 
     def pega_profissional_por_cpf(self, cpf: str):
-        for profissional in self.__profissionais:
-            if profissional.cpf == cpf:
-                return profissional
-        return None
+        return self.__profissional_dao.get(cpf) #busca direta pela chave (CPF), sem laço; devolve None se não existir
 
     def __valida_dados(self, dados: dict):
         if not dados["nome"].strip():
@@ -42,7 +40,7 @@ class ControladorProfissional:
             raise DadoInvalidoException("O registro profissional não pode ser vazio")
 
     def __seleciona_profissional(self):
-        if not self.__profissionais:
+        if not self.profissionais:
             raise ProfissionalNaoEncontradoException()
         self.listar()
         profissional = self.pega_profissional_por_cpf(self.__tela.seleciona())
@@ -53,10 +51,10 @@ class ControladorProfissional:
     def __tem_vinculos(self, profissional) -> bool:
         atendimentos = self.__controlador_sistema.controlador_atendimento.atendimentos
         for atendimento in atendimentos:
-            if atendimento.profissional is profissional:
+            if atendimento.profissional.cpf == profissional.cpf:
                 return True
             for procedimento in atendimento.procedimentos:
-                if procedimento.profissional is profissional:
+                if procedimento.profissional.cpf == profissional.cpf:
                     return True
         return False
 
@@ -82,14 +80,20 @@ class ControladorProfissional:
             self.__valida_dados(dados)
 
             outro = self.pega_profissional_por_cpf(dados["cpf"])
-            if outro is not None and outro is not profissional:
+            if outro is not None and outro.cpf != profissional.cpf:
                 raise ProfissionalJaCadastradoException()
+
+            cpf_antigo = profissional.cpf #guarda a chave antiga ANTES de mudar os atributos
 
             profissional.nome = dados["nome"].strip()
             profissional.celular = dados["celular"]
             profissional.cpf = dados["cpf"]
             profissional.especialidade = dados["especialidade"].strip()
             profissional.registro = dados["registro"].strip()
+
+            self.__profissional_dao.remove(cpf_antigo)  # alterar atributos NÃO grava no arquivo; remove a chave antiga (o CPF pode ter mudado)
+            self.__profissional_dao.add(profissional) # adiciona com a chave nova e persiste no arquivo
+
             self.__tela.mostra_mensagem("Profissional alterado com sucesso")
         except excecoes_profissional as e:
             self.__tela.mostra_mensagem(str(e))
@@ -99,12 +103,13 @@ class ControladorProfissional:
             profissional = self.__seleciona_profissional()
             if self.__tem_vinculos(profissional):
                 raise ProfissionalComAtendimentoException()
-            self.__profissionais.remove(profissional)
+            self.__profissional_dao.remove(profissional.cpf)
             self.__tela.mostra_mensagem("Profissional excluído com sucesso")
         except excecoes_profissional as e:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
+        profissionais = self.profissionais
         if not self.__profissionais:
             self.__tela.mostra_mensagem("Nenhum profissional cadastrado")
             return
