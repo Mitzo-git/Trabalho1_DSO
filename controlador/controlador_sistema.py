@@ -10,6 +10,13 @@ from tela.tela_sistema import TelaSistema
 
 
 class ControladorSistema:
+    __instance = None  # atributo de classe: guarda a única instância (padrão Singleton)
+
+    def __new__(cls):
+        if ControladorSistema.__instance is None:
+            ControladorSistema.__instance = object.__new__(cls)
+        return ControladorSistema.__instance
+
     def __init__(self):
         self.__tela = TelaSistema()
 

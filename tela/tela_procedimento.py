@@ -1,28 +1,33 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaProcedimento(TelaAbstrata):
+    COLUNAS = ['Atend. Nº', 'Paciente', 'Data/Hora', 'Proc. Nº', 'Descrição', 'Custo', 'Profissional']
+
     def mostra_menu(self) -> int:
-        print("\n--- PROCEDIMENTOS ---")
-        print("1 - Incluir (em um atendimento)")
-        print("2 - Alterar")
-        print("3 - Excluir")
-        print("4 - Listar")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu('Procedimentos', {1: 'Incluir (em um atendimento)', 2: 'Alterar',
+                                           3: 'Excluir', 4: 'Listar', 0: 'Voltar'})
 
-    def pega_dados(self) -> dict:
-        descricao = input("Descrição do procedimento: ")
-        custo = self.le_float("Custo: ")
-        cpf_profissional = input("CPF do profissional responsável: ")
-        return {"descricao": descricao, "custo": custo,
-                "cpf_profissional": cpf_profissional}
+    # profissionais = {cpf: texto}
+    def pega_dados(self, profissionais: dict, atual: dict = None):
+        valores = None
+        if atual:
+            valores = {**atual, 'custo': f"{atual['custo']:.2f}"}
+        return self.formulario(
+            'Procedimento',
+            [('descricao', 'Descrição do procedimento'),
+             ('custo', 'Custo (R$)'),
+             ('cpf_profissional', 'Profissional responsável', profissionais)],
+            valores, {'custo': self.conv_float})
 
-    def mostra_dados(self, dados: dict):
-        print(f"Atendimento [{dados['numero_atendimento']}] "
-              f"{dados['paciente']} em {dados['horario_atendimento'].strftime('%d/%m/%Y %H:%M')}"
-              f" -> ({dados['numero']}) {dados['descricao']}"
-              f" | Custo: R$ {dados['custo']:.2f}"
-              f" | Profissional: {dados['profissional']}")
+    def __linhas(self, lista: list) -> list:
+        return [[d['numero_atendimento'], d['paciente'], self.fmt_data_hora(d['horario_atendimento']),
+                 d['numero'], d['descricao'], self.fmt_dinheiro(d['custo']), d['profissional']]
+                for d in lista]
 
-    def seleciona(self) -> int:
-        return self.le_inteiro("Número do procedimento: ")
+    def mostra_lista(self, lista: list):
+        self.tabela('Procedimentos registrados', self.COLUNAS, self.__linhas(lista))
+
+    def seleciona(self, lista: list):
+        i = self.tabela('Selecione um procedimento', self.COLUNAS, self.__linhas(lista), seleciona=True)
+        return None if i is None else lista[i]['numero']

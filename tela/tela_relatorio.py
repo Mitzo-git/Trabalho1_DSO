@@ -1,41 +1,29 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaRelatorio(TelaAbstrata):
     def mostra_menu(self) -> int:
-        print("\n--- RELATÓRIOS ---")
-        print("1 - Clínicas com maior número de atendimentos")
-        print("2 - Atendimentos mais caros e mais baratos")
-        print("3 - Procedimentos mais realizados")
-        print("4 - Procedimentos mais caros e mais baratos")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu('Relatórios', {
+            1: 'Clínicas com maior número de atendimentos',
+            2: 'Atendimentos mais caros e mais baratos',
+            3: 'Procedimentos mais realizados',
+            4: 'Procedimentos mais caros e mais baratos',
+            0: 'Voltar',
+        })
 
     def mostra_ranking_clinicas(self, itens: list):
-        print("\n=== CLÍNICAS COM MAIS ATENDIMENTOS ===")
-        for item in itens:
-            print(f"{item['posicao']}º | Clínica: {item['clinica']}"
-                  f" | Cidade: {item['cidade']}"
-                  f" | Atendimentos: {item['atendimentos']}")
+        linhas = [[i['posicao'], i['clinica'], i['cidade'], i['atendimentos']] for i in itens]
+        self.tabela('CLÍNICAS COM MAIS ATENDIMENTOS', ['Pos.', 'Clínica', 'Cidade', 'Atendimentos'], linhas)
 
     def mostra_ranking_atendimentos(self, titulo: str, itens: list):
-        print(f"\n=== {titulo} ===")
-        for item in itens:
-            print(f"{item['posicao']}º | Clínica: {item['clinica']}"
-                  f" | Paciente: {item['paciente']}"
-                  f" | Profissional: {item['profissional']}"
-                  f" | Tipo: {item['tipo']}"
-                  f" | Início: {item['horario_inicio'].strftime('%d/%m/%Y %H:%M')}"
-                  f" | Valor: R$ {item['valor']:.2f}")
+        linhas = [[i['posicao'], i['clinica'], i['paciente'], i['profissional'], i['tipo'],
+                   self.fmt_data_hora(i['horario_inicio']), self.fmt_dinheiro(i['valor'])] for i in itens]
+        self.tabela(titulo, ['Pos.', 'Clínica', 'Paciente', 'Profissional', 'Tipo', 'Início', 'Valor'], linhas)
 
     def mostra_ranking_procedimentos_realizados(self, itens: list):
-        print("\n=== PROCEDIMENTOS MAIS REALIZADOS ===")
-        for item in itens:
-            print(f"{item['posicao']}º | Descrição: {item['descricao']}"
-                  f" | Realizações: {item['quantidade']}")
+        linhas = [[i['posicao'], i['descricao'], i['quantidade']] for i in itens]
+        self.tabela('PROCEDIMENTOS MAIS REALIZADOS', ['Pos.', 'Descrição', 'Realizações'], linhas)
 
     def mostra_ranking_procedimentos_valor(self, titulo: str, itens: list):
-        print(f"\n=== {titulo} ===")
-        for item in itens:
-            print(f"{item['posicao']}º | Descrição: {item['descricao']}"
-                  f" | Profissional: {item['profissional']}"
-                  f" | Custo: R$ {item['custo']:.2f}")
+        linhas = [[i['posicao'], i['descricao'], i['profissional'], self.fmt_dinheiro(i['custo'])] for i in itens]
+        self.tabela(titulo, ['Pos.', 'Descrição', 'Profissional', 'Custo'], linhas)

@@ -47,16 +47,41 @@ class ControladorAtendimento:
     def pega_atendimento_por_numero(self, numero: int):
         return self.__atendimento_dao.get(numero)  # antes usava a posição na lista; agora busca direta pelo codigo (devolve None se não existir)
 
+    @staticmethod
+    def __dados_do_atendimento(a) -> dict:
+        return {"numero": a.codigo,
+                "cpf_paciente": a.paciente.cpf, "cpf_profissional": a.profissional.cpf,
+                "nome_clinica": a.clinica.nome, "nome_tipo": a.tipo_de_atendimento.nome,
+                "clinica": a.clinica.nome, "paciente": a.paciente.nome,
+                "profissional": a.profissional.nome, "tipo": a.tipo_de_atendimento.nome,
+                "horario_inicio": a.horario_inicio, "horario_fim": a.horario_fim,
+                "valor": a.valor}
+
+    def __dados_atendimentos(self) -> list:
+        return [self.__dados_do_atendimento(a) for a in self.atendimentos]
+
+    def __opcoes_participantes(self) -> dict:
+        s = self.__controlador_sistema
+        return {
+            "pacientes": {p.cpf: f"{p.nome} ({p.cpf})" for p in s.controlador_paciente.pacientes},
+            "profissionais": {p.cpf: f"{p.nome} - {p.especialidade} ({p.cpf})"
+                              for p in s.controlador_profissional.profissionais},
+            "clinicas": {c.nome: c.nome for c in s.controlador_clinica.clinicas},
+            "tipos": {t.nome: t.nome for t in s.controlador_tipo_atendimento.tipos},
+        }
+
     def seleciona_atendimento(self):
+        # devolve None se o usuário cancelar a seleção
         if not self.atendimentos:
             raise AtendimentoNaoEncontradoException()
-        self.listar()
-        atendimento = self.pega_atendimento_por_numero(self.__tela.seleciona())
+        numero = self.__tela.seleciona(self.__dados_atendimentos())
+        if numero is None:
+            return None
+        atendimento = self.pega_atendimento_por_numero(numero)
         if atendimento is None:
             raise AtendimentoNaoEncontradoException()
         return atendimento
 
-    # associação: pede os objetos aos outros controladores
     def __busca_participantes(self, dados: dict):
         sistema = self.__controlador_sistema
 
@@ -93,7 +118,9 @@ class ControladorAtendimento:
             raise ForaDoHorarioException(clinica.horario_abertura, clinica.horario_fechamento)
 
     def incluir(self):
-        dados = self.__tela.pega_dados()
+        dados = self.__tela.pega_dados(self.__opcoes_participantes())
+        if dados is None:
+            return
         try:
             paciente, profissional, clinica, tipo = self.__busca_participantes(dados)
             self.__valida_regras(paciente, clinica, dados["horario_inicio"],
@@ -110,7 +137,12 @@ class ControladorAtendimento:
     def alterar(self):
         try:
             atendimento = self.seleciona_atendimento()
-            dados = self.__tela.pega_dados()
+            if atendimento is None:
+                return
+            dados = self.__tela.pega_dados(self.__opcoes_participantes(),
+                                           self.__dados_do_atendimento(atendimento))
+            if dados is None:
+                return
             paciente, profissional, clinica, tipo = self.__busca_participantes(dados)
             self.__valida_regras(paciente, clinica, dados["horario_inicio"],
                                  dados["horario_fim"], dados["valor"])
@@ -132,6 +164,8 @@ class ControladorAtendimento:
     def excluir(self):
         try:
             atendimento = self.seleciona_atendimento()
+            if atendimento is None:
+                return
 
             pagamentos = self.__controlador_sistema.controlador_pagamento.pega_pagamentos_do_atendimento(atendimento)
             if len(pagamentos) > 0:
@@ -143,21 +177,11 @@ class ControladorAtendimento:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        atendimentos = self.atendimentos
+        atendimentos = self.__dados_atendimentos()
         if not atendimentos:
             self.__tela.mostra_mensagem("Nenhum atendimento cadastrado")
             return
-        for atendimento in atendimentos:
-            self.__tela.mostra_dados({
-                "numero": atendimento.codigo,  #antes o índice da lista; agora o codigo (é o que o usuário digita em seleciona())
-                "clinica": atendimento.clinica.nome,
-                "paciente": atendimento.paciente.nome,
-                "profissional": atendimento.profissional.nome,
-                "tipo": atendimento.tipo_de_atendimento.nome,
-                "horario_inicio": atendimento.horario_inicio,
-                "horario_fim": atendimento.horario_fim,
-                "valor": atendimento.valor,
-            })
+        self.__tela.mostra_lista(atendimentos)
 
     def abre_tela(self):
         opcoes = {1: self.incluir, 2: self.alterar,

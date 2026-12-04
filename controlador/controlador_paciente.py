@@ -15,6 +15,18 @@ class ControladorPaciente:
         self.__controlador_sistema = controlador_sistema
 
 
+    @property
+    def pacientes(self):
+        return list(self.__paciente_dao.get_all())
+
+    @staticmethod
+    def __dados_do_paciente(paciente) -> dict:
+        return {"nome": paciente.nome, "celular": paciente.celular,
+                "cpf": paciente.cpf, "data_de_nascimento": paciente.data_de_nascimento}
+
+    def __dados_pacientes(self) -> list:
+        return [self.__dados_do_paciente(p) for p in self.pacientes]
+
     def pega_paciente_por_cpf(self, cpf: str):
         return self.__paciente_dao.get(cpf) #não precisa mais percorrer a lista com for, já que o dao guarda os pacientes em um dicionário com o cpf como chave
 
@@ -45,14 +57,15 @@ class ControladorPaciente:
             self.__tela.mostra_mensagem(str(e))
 
     def alterar(self):
-        self.listar()
-        cpf = self.__tela.seleciona()
+        cpf = self.__tela.seleciona(self.__dados_pacientes())
+        if cpf is None:
+            return
         try:
             paciente = self.pega_paciente_por_cpf(cpf)
             if paciente is None:
                 raise PacienteNaoEncontradoException()
 
-            novos_dados = self.__tela.pega_dados()
+            novos_dados = self.__tela.pega_dados(self.__dados_do_paciente(paciente))
             if novos_dados is None:
                 return
             self.__valida_dados(novos_dados)
@@ -81,8 +94,9 @@ class ControladorPaciente:
         return any(a.paciente.cpf == paciente.cpf for a in atendimentos)
 
     def excluir(self):
-        self.listar()
-        cpf = self.__tela.seleciona()
+        cpf = self.__tela.seleciona(self.__dados_pacientes())
+        if cpf is None:
+            return
         try:
             paciente = self.pega_paciente_por_cpf(cpf)
             if paciente is None:
@@ -96,17 +110,11 @@ class ControladorPaciente:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        pacientes = list(self.__paciente_dao.get_all()) # devolve os valores do dicionário (os objetos Paciente)
+        pacientes = self.__dados_pacientes()
         if not pacientes:
             self.__tela.mostra_mensagem("Nenhum paciente cadastrado")
             return
-        for paciente in pacientes:
-            self.__tela.mostra_dados({
-                "nome": paciente.nome,
-                "celular": paciente.celular,
-                "cpf": paciente.cpf,
-                "data_de_nascimento": paciente.data_de_nascimento,
-            })
+        self.__tela.mostra_lista(pacientes)
 
     def abre_tela(self):
         opcoes = {1: self.incluir, 2: self.alterar,

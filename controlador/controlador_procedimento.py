@@ -38,26 +38,33 @@ class ControladorProcedimento:
             raise ProfissionalNaoEncontradoException()
         return profissional
 
-    def __mostra_do_atendimento(self, atendimento):
-        # ALTERAÇÃO: removido __numero_do_atendimento (usava atendimentos.index(atendimento), que falha com cópias após o pickle). O número exibido agora é o próprio codigo
-        for numero, proc in enumerate(atendimento.procedimentos, start=1):
-            self.__tela.mostra_dados({
-                "numero_atendimento": atendimento.codigo,  # ALTERAÇÃO: antes o índice na lista; agora o codigo (o mesmo que o usuário vê na listagem de atendimentos)
-                "paciente": atendimento.paciente.nome,
-                "horario_atendimento": atendimento.horario_inicio,
-                "numero": numero,
-                "descricao": proc.descricao,
-                "custo": proc.custo,
-                "profissional": proc.profissional.nome,
-            })
+    def __opcoes_profissionais(self) -> dict:
+        profissionais = self.__controlador_sistema.controlador_profissional.profissionais
+        return {p.cpf: f"{p.nome} - {p.especialidade} ({p.cpf})" for p in profissionais}
+
+    @staticmethod
+    def __dados_do_procedimento(proc) -> dict:
+        return {"descricao": proc.descricao, "custo": proc.custo,
+                "cpf_profissional": proc.profissional.cpf}
+
+    def __dados_procedimentos(self, atendimento) -> list:
+        return [{
+            "numero_atendimento": atendimento.codigo,
+            "paciente": atendimento.paciente.nome,
+            "horario_atendimento": atendimento.horario_inicio,
+            "numero": numero,
+            "descricao": proc.descricao,
+            "custo": proc.custo,
+            "profissional": proc.profissional.nome,
+        } for numero, proc in enumerate(atendimento.procedimentos, start=1)]
 
     def __seleciona_procedimento(self, atendimento):
-        # sem alterações: a lista de procedimentos fica dentro do atendimento
         procedimentos = atendimento.procedimentos
         if not procedimentos:
             raise ProcedimentoNaoEncontradoException()
-        self.__mostra_do_atendimento(atendimento)
-        numero = self.__tela.seleciona()
+        numero = self.__tela.seleciona(self.__dados_procedimentos(atendimento))
+        if numero is None:
+            return None  # usuário cancelou
         if not 1 <= numero <= len(procedimentos):
             raise ProcedimentoNaoEncontradoException()
         return procedimentos[numero - 1]
@@ -69,10 +76,14 @@ class ControladorProcedimento:
         except AtendimentoNaoEncontradoException as e:
             self.__tela.mostra_mensagem(str(e))
             return
+        if atendimento is None:
+            return
         self.incluir(atendimento)
 
     def incluir(self, atendimento):
-        dados = self.__tela.pega_dados()
+        dados = self.__tela.pega_dados(self.__opcoes_profissionais())
+        if dados is None:
+            return
         try:
             self.__valida_dados(dados)
             profissional = self.__busca_profissional(dados["cpf_profissional"])
@@ -87,9 +98,16 @@ class ControladorProcedimento:
     def alterar(self):
         try:
             atendimento = self.__controlador_sistema.controlador_atendimento.seleciona_atendimento()
+            if atendimento is None:
+                return
             procedimento = self.__seleciona_procedimento(atendimento)
+            if procedimento is None:
+                return
 
-            dados = self.__tela.pega_dados()
+            dados = self.__tela.pega_dados(self.__opcoes_profissionais(),
+                                           self.__dados_do_procedimento(procedimento))
+            if dados is None:
+                return
             self.__valida_dados(dados)
             profissional = self.__busca_profissional(dados["cpf_profissional"])
 
@@ -107,7 +125,11 @@ class ControladorProcedimento:
     def excluir(self):
         try:
             atendimento = self.__controlador_sistema.controlador_atendimento.seleciona_atendimento()
+            if atendimento is None:
+                return
             procedimento = self.__seleciona_procedimento(atendimento)
+            if procedimento is None:
+                return
 
             novo_total = atendimento.valor_total() - procedimento.custo
             self.__controlador_sistema.controlador_pagamento.valida_novo_total(atendimento, novo_total)
@@ -119,13 +141,12 @@ class ControladorProcedimento:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        # sem alterações
         atendimentos = self.__controlador_sistema.controlador_atendimento.atendimentos
-        if not self.todos_procedimentos():
+        lista = [d for a in atendimentos for d in self.__dados_procedimentos(a)]
+        if not lista:
             self.__tela.mostra_mensagem("Nenhum procedimento registrado")
             return
-        for atendimento in atendimentos:
-            self.__mostra_do_atendimento(atendimento)
+        self.__tela.mostra_lista(lista)
 
     def abre_tela(self):
         # sem alterações

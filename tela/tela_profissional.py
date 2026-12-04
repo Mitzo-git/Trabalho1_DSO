@@ -1,34 +1,28 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaProfissional(TelaAbstrata):
+    COLUNAS = ['Nome', 'CPF', 'Celular', 'Especialidade', 'Registro']
+
     def mostra_menu(self) -> int:
-        print("\n--- PROFISSIONAIS DE SAÚDE ---")
-        print("1 - Incluir")
-        print("2 - Alterar")
-        print("3 - Excluir")
-        print("4 - Listar")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu_crud('Profissionais de saúde')
 
-    def pega_dados(self) -> dict:
-        nome = input("Nome: ")
-        celular = input("Celular com DDD (só números): ")
-        cpf = input("CPF (só números): ")
-        especialidade = input("Especialidade: ")
-        registro = input("Registro profissional: ")
-        return {
-            "nome": nome,
-            "celular": celular,
-            "cpf": cpf,
-            "especialidade": especialidade,
-            "registro": registro,
-        }
+    def pega_dados(self, atual: dict = None):
+        return self.formulario(
+            'Profissional de saúde',
+            [('nome', 'Nome'),
+             ('celular', 'Celular com DDD (só números)'),
+             ('cpf', 'CPF (só números)'),
+             ('especialidade', 'Especialidade'),
+             ('registro', 'Registro profissional')],
+            atual)
 
-    def mostra_dados(self, dados: dict):
-        print(f"Nome: {dados['nome']} | CPF: {dados['cpf']}"
-              f" | Celular: {dados['celular']}"
-              f" | Especialidade: {dados['especialidade']}"
-              f" | Registro: {dados['registro']}")
+    def __linhas(self, lista: list) -> list:
+        return [[d['nome'], d['cpf'], d['celular'], d['especialidade'], d['registro']] for d in lista]
 
-    def seleciona(self) -> str:
-        return input("CPF do profissional: ")
+    def mostra_lista(self, lista: list):
+        self.tabela('Profissionais cadastrados', self.COLUNAS, self.__linhas(lista))
+
+    def seleciona(self, lista: list):
+        i = self.tabela('Selecione um profissional', self.COLUNAS, self.__linhas(lista), seleciona=True)
+        return None if i is None else lista[i]['cpf']

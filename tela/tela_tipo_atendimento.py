@@ -1,21 +1,22 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaTipoAtendimento(TelaAbstrata):
+    COLUNAS = ['Tipo de atendimento']
+
     def mostra_menu(self) -> int:
-        print("\n--- TIPOS DE ATENDIMENTO ---")
-        print("1 - Incluir")
-        print("2 - Alterar")
-        print("3 - Excluir")
-        print("4 - Listar")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu_crud('Tipos de atendimento')
 
-    def pega_dados(self) -> dict:
-        nome = input("Nome do tipo (ex.: consulta, exame, retorno): ")
-        return {"nome": nome}
+    def pega_dados(self, atual: dict = None):
+        return self.formulario('Tipo de atendimento',
+                               [('nome', 'Nome (ex.: consulta, exame, retorno)')], atual)
 
-    def mostra_dados(self, dados: dict):
-        print(f"Tipo: {dados['nome']}")
+    def __linhas(self, lista: list) -> list:
+        return [[d['nome']] for d in lista]
 
-    def seleciona(self) -> str:
-        return input("Nome do tipo de atendimento: ")
+    def mostra_lista(self, lista: list):
+        self.tabela('Tipos de atendimento cadastrados', self.COLUNAS, self.__linhas(lista))
+
+    def seleciona(self, lista: list):
+        i = self.tabela('Selecione um tipo', self.COLUNAS, self.__linhas(lista), seleciona=True)
+        return None if i is None else lista[i]['nome']

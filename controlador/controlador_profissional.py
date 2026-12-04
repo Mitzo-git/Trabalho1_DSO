@@ -24,6 +24,14 @@ class ControladorProfissional:
     def profissionais(self):
         return list(self.__profissional_dao.get_all())
 
+    @staticmethod
+    def __dados_do_profissional(p) -> dict:
+        return {"nome": p.nome, "celular": p.celular, "cpf": p.cpf,
+                "especialidade": p.especialidade, "registro": p.registro}
+
+    def __dados_profissionais(self) -> list:
+        return [self.__dados_do_profissional(p) for p in self.profissionais]
+
     def pega_profissional_por_cpf(self, cpf: str):
         return self.__profissional_dao.get(cpf) #busca direta pela chave (CPF), sem laço; devolve None se não existir
 
@@ -42,8 +50,10 @@ class ControladorProfissional:
     def __seleciona_profissional(self):
         if not self.profissionais:
             raise ProfissionalNaoEncontradoException()
-        self.listar()
-        profissional = self.pega_profissional_por_cpf(self.__tela.seleciona())
+        cpf = self.__tela.seleciona(self.__dados_profissionais())
+        if cpf is None:
+            return None  # usuário cancelou
+        profissional = self.pega_profissional_por_cpf(cpf)
         if profissional is None:
             raise ProfissionalNaoEncontradoException()
         return profissional
@@ -60,6 +70,8 @@ class ControladorProfissional:
 
     def incluir(self):
         dados = self.__tela.pega_dados()
+        if dados is None:
+            return
         try:
             self.__valida_dados(dados)
             if self.pega_profissional_por_cpf(dados["cpf"]) is not None:
@@ -76,7 +88,11 @@ class ControladorProfissional:
     def alterar(self):
         try:
             profissional = self.__seleciona_profissional()
-            dados = self.__tela.pega_dados()
+            if profissional is None:
+                return
+            dados = self.__tela.pega_dados(self.__dados_do_profissional(profissional))
+            if dados is None:
+                return
             self.__valida_dados(dados)
 
             outro = self.pega_profissional_por_cpf(dados["cpf"])
@@ -101,6 +117,8 @@ class ControladorProfissional:
     def excluir(self):
         try:
             profissional = self.__seleciona_profissional()
+            if profissional is None:
+                return
             if self.__tem_vinculos(profissional):
                 raise ProfissionalComAtendimentoException()
             self.__profissional_dao.remove(profissional.cpf)
@@ -109,18 +127,11 @@ class ControladorProfissional:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        profissionais = self.profissionais
+        profissionais = self.__dados_profissionais()
         if not profissionais:
             self.__tela.mostra_mensagem("Nenhum profissional cadastrado")
             return
-        for profissional in profissionais:
-            self.__tela.mostra_dados({
-                "nome": profissional.nome,
-                "celular": profissional.celular,
-                "cpf": profissional.cpf,
-                "especialidade": profissional.especialidade,
-                "registro": profissional.registro,
-            })
+        self.__tela.mostra_lista(profissionais)
 
     def abre_tela(self):
         opcoes = {1: self.incluir, 2: self.alterar,

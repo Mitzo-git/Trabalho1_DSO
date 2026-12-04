@@ -1,35 +1,36 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaClinica(TelaAbstrata):
+    COLUNAS = ['Nome', 'Cidade', 'Funcionamento', 'Atendimentos', 'Descrição']
+
     def mostra_menu(self) -> int:
-        print("\n--- CLÍNICAS ---")
-        print("1 - Incluir")
-        print("2 - Alterar")
-        print("3 - Excluir")
-        print("4 - Listar")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu_crud('Clínicas')
 
-    def pega_dados(self) -> dict:
-        nome = input("Nome da clínica: ")
-        cidade = input("Cidade: ")
-        descricao = input("Descrição: ")
-        horario_abertura = self.le_hora("Horário de abertura (hh:mm): ")
-        horario_fechamento = self.le_hora("Horário de fechamento (hh:mm): ")
-        return {
-            "nome": nome,
-            "cidade": cidade,
-            "descricao": descricao,
-            "horario_abertura": horario_abertura,
-            "horario_fechamento": horario_fechamento,
-        }
+    def pega_dados(self, atual: dict = None):
+        valores = None
+        if atual:
+            valores = {**atual,
+                       'horario_abertura': self.fmt_hora(atual['horario_abertura']),
+                       'horario_fechamento': self.fmt_hora(atual['horario_fechamento'])}
+        return self.formulario(
+            'Clínica',
+            [('nome', 'Nome da clínica'),
+             ('cidade', 'Cidade'),
+             ('descricao', 'Descrição'),
+             ('horario_abertura', 'Horário de abertura (hh:mm)'),
+             ('horario_fechamento', 'Horário de fechamento (hh:mm)')],
+            valores,
+            {'horario_abertura': self.conv_hora, 'horario_fechamento': self.conv_hora})
 
-    def mostra_dados(self, dados: dict):
-        print(f"Clínica: {dados['nome']} | Cidade: {dados['cidade']}"
-              f" | Funcionamento: {dados['horario_abertura'].strftime('%H:%M')}"
-              f" às {dados['horario_fechamento'].strftime('%H:%M')}"
-              f" | Atendimentos: {dados['total_atendimentos']}")
-        print(f"   {dados['descricao']}")
+    def __linhas(self, lista: list) -> list:
+        return [[d['nome'], d['cidade'],
+                 f"{self.fmt_hora(d['horario_abertura'])} às {self.fmt_hora(d['horario_fechamento'])}",
+                 d['total_atendimentos'], d['descricao']] for d in lista]
 
-    def seleciona(self) -> str:
-        return input("Nome da clínica: ")
+    def mostra_lista(self, lista: list):
+        self.tabela('Clínicas cadastradas', self.COLUNAS, self.__linhas(lista))
+
+    def seleciona(self, lista: list):
+        i = self.tabela('Selecione uma clínica', self.COLUNAS, self.__linhas(lista), seleciona=True)
+        return None if i is None else lista[i]['nome']

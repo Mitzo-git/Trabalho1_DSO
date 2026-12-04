@@ -32,6 +32,14 @@ class ControladorClinica:
         atendimentos = self.__controlador_sistema.controlador_atendimento.atendimentos
         return [a for a in atendimentos if a.clinica.nome.strip().lower() == chave]
 
+    def __dados_da_clinica(self, c) -> dict:
+        return {"nome": c.nome, "cidade": c.cidade, "descricao": c.descricao,
+                "horario_abertura": c.horario_abertura, "horario_fechamento": c.horario_fechamento,
+                "total_atendimentos": len(self.pega_atendimentos_da_clinica(c.nome))}
+
+    def __dados_clinicas(self) -> list:
+        return [self.__dados_da_clinica(c) for c in self.clinicas]
+
     def __valida_dados(self, dados: dict):
         if not dados["nome"].strip():
             raise DadoInvalidoException("O nome não pode ser vazio")
@@ -45,14 +53,18 @@ class ControladorClinica:
     def __seleciona_clinica(self):
         if not self.clinicas:
             raise ClinicaNaoEncontradaException()
-        self.listar()
-        clinica = self.pega_clinica_por_nome(self.__tela.seleciona())
+        nome = self.__tela.seleciona(self.__dados_clinicas())
+        if nome is None:
+            return None  # usuário cancelou
+        clinica = self.pega_clinica_por_nome(nome)
         if clinica is None:
             raise ClinicaNaoEncontradaException()
         return clinica
 
     def incluir(self):
         dados = self.__tela.pega_dados()
+        if dados is None:
+            return
         try:
             self.__valida_dados(dados)
             if self.pega_clinica_por_nome(dados["nome"]) is not None:  #evita duplicado: o add do DAO sobrescreveria em silêncio
@@ -69,7 +81,11 @@ class ControladorClinica:
     def alterar(self):
         try:
             clinica = self.__seleciona_clinica()
-            dados = self.__tela.pega_dados()
+            if clinica is None:
+                return
+            dados = self.__tela.pega_dados(self.__dados_da_clinica(clinica))
+            if dados is None:
+                return
             self.__valida_dados(dados)
 
             outra = self.pega_clinica_por_nome(dados["nome"])
@@ -104,6 +120,8 @@ class ControladorClinica:
     def excluir(self):
         try:
             clinica = self.__seleciona_clinica()
+            if clinica is None:
+                return
             if self.pega_atendimentos_da_clinica(clinica.nome):
                 raise ClinicaComAtendimentoException()
             self.__clinica_dao.remove(clinica.nome)  #antes remove(clinica); o DAO recebe a CHAVE (nome)
@@ -112,19 +130,11 @@ class ControladorClinica:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        clinicas = self.clinicas  # lista vinda do DAO (via property)
+        clinicas = self.__dados_clinicas()
         if not clinicas:
             self.__tela.mostra_mensagem("Nenhuma clínica cadastrada")
             return
-        for clinica in clinicas:
-            self.__tela.mostra_dados({
-                "nome": clinica.nome,
-                "cidade": clinica.cidade,
-                "descricao": clinica.descricao,
-                "horario_abertura": clinica.horario_abertura,
-                "horario_fechamento": clinica.horario_fechamento,
-                "total_atendimentos": len(self.pega_atendimentos_da_clinica(clinica.nome)),
-            })
+        self.__tela.mostra_lista(clinicas)
 
     def abre_tela(self):
         opcoes = {1: self.incluir, 2: self.alterar,

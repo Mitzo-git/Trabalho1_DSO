@@ -94,11 +94,29 @@ class ControladorPagamento:
             return PagamentoCartao(str(dados["numero_cartao"]), dados["bandeira"].strip(), *comuns)
         return PagamentoDinheiro(*comuns)
 
+    def __dados_pagamentos(self) -> list:
+        lista = []
+        for p in self.pagamentos:
+            atendimento = self.__atendimento_atual(p)  # dados do atendimento sempre atuais
+            paciente = self.__controlador_sistema.controlador_paciente.pega_paciente_por_cpf(p.paciente.cpf) or p.paciente
+            lista.append({
+                "numero": p.codigo,
+                "data": p.data,
+                "forma": p.forma,
+                "paciente": paciente.nome,
+                "horario_atendimento": atendimento.horario_inicio,
+                "valor_pago": p.valor_pago,
+                "valor_restante": self.valor_restante(atendimento),
+            })
+        return lista
+
     def __seleciona_pagamento(self):
-        if not self.pagamentos:  # ALTERAÇÃO: antes self.__pagamentos; usa a property
+        if not self.pagamentos:
             raise PagamentoNaoEncontradoException()
-        self.listar()
-        pagamento = self.__pagamento_dao.get(self.__tela.seleciona())  # ALTERAÇÃO: antes usava a posição (numero - 1); agora busca direta pelo codigo (a tela deve devolver int)
+        numero = self.__tela.seleciona(self.__dados_pagamentos())
+        if numero is None:
+            return None  # usuário cancelou
+        pagamento = self.__pagamento_dao.get(numero)
         if pagamento is None:
             raise PagamentoNaoEncontradoException()
         return pagamento
@@ -106,12 +124,16 @@ class ControladorPagamento:
     def incluir(self):
         try:
             atendimento = self.__controlador_sistema.controlador_atendimento.seleciona_atendimento()
+            if atendimento is None:
+                return
             restante = self.valor_restante(atendimento)
             if restante <= 0:
                 raise AtendimentoQuitadoException()
 
             self.__tela.mostra_resumo(self.__resumo(atendimento))
             dados = self.__tela.pega_dados()
+            if dados is None:
+                return
             self.__valida_dados(dados, atendimento, restante)
 
             pagamento = self.__cria_pagamento(dados, atendimento)  # ALTERAÇÃO: guarda em variável para definir o codigo antes de gravar
@@ -125,10 +147,14 @@ class ControladorPagamento:
     def alterar(self):
         try:
             pagamento = self.__seleciona_pagamento()
+            if pagamento is None:
+                return
             atendimento = self.__atendimento_atual(pagamento)  # ALTERAÇÃO: antes "pagamento.atendimento" (cópia possivelmente desatualizada); usa a versão atual do AtendimentoDAO
             restante = self.valor_restante(atendimento, ignorar=pagamento)
 
             dados = self.__tela.pega_dados()
+            if dados is None:
+                return
             self.__valida_dados(dados, atendimento, restante)
 
             novo = self.__cria_pagamento(dados, atendimento)  # ALTERAÇÃO: o pagamento é recriado (a forma pode mudar: pix -> cartão)
@@ -141,28 +167,19 @@ class ControladorPagamento:
     def excluir(self):
         try:
             pagamento = self.__seleciona_pagamento()
+            if pagamento is None:
+                return
             self.__pagamento_dao.remove(pagamento.codigo)  # ALTERAÇÃO: antes remove(pagamento); o DAO recebe a CHAVE (codigo)
             self.__tela.mostra_mensagem("Pagamento excluído com sucesso")
         except excecoes_pagamento as e:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        pagamentos = self.pagamentos  # ALTERAÇÃO: lista vinda do DAO, ordenada por codigo
+        pagamentos = self.__dados_pagamentos()
         if not pagamentos:
             self.__tela.mostra_mensagem("Nenhum pagamento registrado")
             return
-        for p in pagamentos:  # ALTERAÇÃO: sem enumerate; o "numero" agora é o codigo real
-            atendimento = self.__atendimento_atual(p)  # ALTERAÇÃO: NOVO. Dados do atendimento sempre atuais
-            paciente = self.__controlador_sistema.controlador_paciente.pega_paciente_por_cpf(p.paciente.cpf) or p.paciente  # ALTERAÇÃO: NOVO. Nome atual do paciente (se ele foi alterado/excluído, cai na cópia)
-            self.__tela.mostra_dados({
-                "numero": p.codigo,  # ALTERAÇÃO: antes o índice da lista; agora o codigo (é o que o usuário digita em seleciona())
-                "data": p.data,
-                "forma": p.forma,
-                "paciente": paciente.nome,
-                "horario_atendimento": atendimento.horario_inicio,
-                "valor_pago": p.valor_pago,
-                "valor_restante": self.valor_restante(atendimento),
-            })
+        self.__tela.mostra_lista(pagamentos)
 
     def abre_tela(self):
         # sem alterações

@@ -27,16 +27,21 @@ class ControladorTipoAtendimento:
     def pega_tipo_por_nome(self, nome: str):
         return self.__tipo_dao.get(nome)  # ALTERAÇÃO: busca direta pela chave; o DAO já normaliza (strip + lower)
 
+    def __dados_tipos(self) -> list:
+        return [{"nome": t.nome} for t in self.tipos]
+
     def __valida_dados(self, dados: dict):
         # sem alterações
         if not dados["nome"].strip():
             raise DadoInvalidoException("O nome do tipo não pode ser vazio")
 
     def __seleciona_tipo(self):
-        if not self.tipos:  # ALTERAÇÃO: antes self.__tipos; usa a property
+        if not self.tipos:
             raise TipoAtendimentoNaoEncontradoException()
-        self.listar()
-        tipo = self.pega_tipo_por_nome(self.__tela.seleciona())
+        nome = self.__tela.seleciona(self.__dados_tipos())
+        if nome is None:
+            return None  # usuário cancelou
+        tipo = self.pega_tipo_por_nome(nome)
         if tipo is None:
             raise TipoAtendimentoNaoEncontradoException()
         return tipo
@@ -48,6 +53,8 @@ class ControladorTipoAtendimento:
 
     def incluir(self):
         dados = self.__tela.pega_dados()
+        if dados is None:
+            return
         try:
             self.__valida_dados(dados)
             if self.pega_tipo_por_nome(dados["nome"]) is not None:  # evita duplicado: o add sobrescreveria em silêncio
@@ -61,7 +68,11 @@ class ControladorTipoAtendimento:
     def alterar(self):
         try:
             tipo = self.__seleciona_tipo()
-            dados = self.__tela.pega_dados()
+            if tipo is None:
+                return
+            dados = self.__tela.pega_dados({"nome": tipo.nome})
+            if dados is None:
+                return
             self.__valida_dados(dados)
 
             outro = self.pega_tipo_por_nome(dados["nome"])
@@ -82,6 +93,8 @@ class ControladorTipoAtendimento:
     def excluir(self):
         try:
             tipo = self.__seleciona_tipo()
+            if tipo is None:
+                return
             if self.__esta_em_uso(tipo):
                 raise TipoAtendimentoEmUsoException()
             self.__tipo_dao.remove(tipo.nome)  # ALTERAÇÃO: antes remove(tipo); o DAO recebe a CHAVE (nome)
@@ -90,12 +103,11 @@ class ControladorTipoAtendimento:
             self.__tela.mostra_mensagem(str(e))
 
     def listar(self):
-        tipos = self.tipos  # ALTERAÇÃO: lista vinda do DAO
+        tipos = self.__dados_tipos()
         if not tipos:
             self.__tela.mostra_mensagem("Nenhum tipo de atendimento cadastrado")
             return
-        for tipo in tipos:
-            self.__tela.mostra_dados({"nome": tipo.nome})
+        self.__tela.mostra_lista(tipos)
 
     def abre_tela(self):
         # sem alterações

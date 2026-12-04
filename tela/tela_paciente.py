@@ -1,31 +1,30 @@
 from tela.tela_abstrata import TelaAbstrata
 
+
 class TelaPaciente(TelaAbstrata):
+    COLUNAS = ['Nome', 'CPF', 'Celular', 'Nascimento']
+
     def mostra_menu(self) -> int:
-        print("\n--- PACIENTES ---")
-        print("1 - Incluir")
-        print("2 - Alterar")
-        print("3 - Excluir")
-        print("4 - Listar")
-        print("0 - Voltar")
-        return self.le_inteiro("Escolha: ", [0, 1, 2, 3, 4])
+        return self.menu_crud('Pacientes')
 
-    def pega_dados(self) -> dict:
-        nome = input("Nome: ")
-        celular = input("Celular com DDD (só números): ")
-        cpf = input("CPF (só números): ")
-        data_de_nascimento = self.le_data("Data de nascimento (dd/mm/aaaa): ")
-        return {
-            "nome": nome,
-            "celular": celular,
-            "cpf": cpf,
-            "data_de_nascimento": data_de_nascimento,
-        }
+    def pega_dados(self, atual: dict = None):
+        valores = None
+        if atual:
+            valores = {**atual, 'data_de_nascimento': self.fmt_data(atual['data_de_nascimento'])}
+        return self.formulario(
+            'Paciente',
+            [('nome', 'Nome'),
+             ('celular', 'Celular com DDD (só números)'),
+             ('cpf', 'CPF (só números)'),
+             ('data_de_nascimento', 'Nascimento (dd/mm/aaaa)')],
+            valores, {'data_de_nascimento': self.conv_data})
 
-    def mostra_dados(self, dados: dict):
-        print(f"Nome: {dados['nome']} | CPF: {dados['cpf']}"
-              f" | Celular: {dados['celular']}"
-              f" | Nascimento: {dados['data_de_nascimento'].strftime('%d/%m/%Y')}")
+    def __linhas(self, lista: list) -> list:
+        return [[d['nome'], d['cpf'], d['celular'], self.fmt_data(d['data_de_nascimento'])] for d in lista]
 
-    def seleciona(self) -> str:
-        return input("CPF do paciente: ")
+    def mostra_lista(self, lista: list):
+        self.tabela('Pacientes cadastrados', self.COLUNAS, self.__linhas(lista))
+
+    def seleciona(self, lista: list):
+        i = self.tabela('Selecione um paciente', self.COLUNAS, self.__linhas(lista), seleciona=True)
+        return None if i is None else lista[i]['cpf']
